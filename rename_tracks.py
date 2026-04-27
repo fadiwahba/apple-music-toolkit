@@ -1,7 +1,8 @@
-import os
-import re
-import sys
 import argparse
+import re
+from pathlib import Path
+
+from util import iter_mp3_files, resolve_directory
 
 # Expanded list of known artists for better detection
 KNOWN_ARTISTS = [
@@ -44,7 +45,9 @@ KNOWN_ARTISTS = [
 ]
 
 def clean_filename(filename, remove_arabic=True, lowercase=True):
-    name, ext = os.path.splitext(filename)
+    path = Path(filename)
+    name = path.stem
+    ext = path.suffix
     if ext.lower() != '.mp3':
         return None
 
@@ -61,7 +64,9 @@ def clean_filename(filename, remove_arabic=True, lowercase=True):
     name = re.sub(r'\[[a-zA-Z0-9_-]{11}\]', '', name)
     
     if remove_arabic:
-        arabic_pattern = re.compile(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+')
+        arabic_pattern = re.compile(
+            r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+'
+        )
         name = arabic_pattern.sub('', name)
 
     if lowercase:
@@ -85,21 +90,20 @@ def main():
     parser.set_defaults(lowercase=True)
     
     args = parser.parse_args()
-    target_dir = os.path.abspath(args.directory)
+    target_dir = resolve_directory(args.directory)
     
-    files = [f for f in os.listdir(target_dir) if f.lower().endswith(".mp3")]
-    for filename in files:
-        new_name = clean_filename(filename, not args.keep_arabic, args.lowercase)
-        if new_name and filename != new_name:
+    files = iter_mp3_files(target_dir)
+    for file_path in files:
+        new_name = clean_filename(file_path.name, not args.keep_arabic, args.lowercase)
+        if new_name and file_path.name != new_name:
             if args.dry_run:
-                print(f"Would rename: {filename} -> {new_name}")
+                print(f"Would rename: {file_path.name} -> {new_name}")
             else:
-                old_path = os.path.join(target_dir, filename)
-                new_path = os.path.join(target_dir, new_name)
-                if os.path.exists(new_path) and old_path.lower() != new_path.lower():
+                new_path = file_path.with_name(new_name)
+                if new_path.exists() and str(file_path).lower() != str(new_path).lower():
                     continue
-                os.rename(old_path, new_path)
-                print(f"Renamed: {filename} -> {new_name}")
+                file_path.rename(new_path)
+                print(f"Renamed: {file_path.name} -> {new_name}")
 
 if __name__ == "__main__":
     main()

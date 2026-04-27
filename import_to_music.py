@@ -1,9 +1,14 @@
-import os
-import subprocess
 import argparse
-import sys
-import time
+import os
 import re
+import subprocess
+import sys
+
+from util import iter_mp3_files, resolve_directory
+
+
+def escape_applescript_string(value: str) -> str:
+    return value.replace("\\", "\\\\").replace('"', '\\"')
 
 # Expanded list of known artists for better detection
 KNOWN_ARTISTS = [
@@ -46,7 +51,9 @@ KNOWN_ARTISTS = [
 ]
 
 def parse_metadata(filename):
-    name_only = os.path.splitext(filename)[0].lower().replace('-', ' ')
+    stem = os.path.splitext(filename)[0]
+    cleaned_stem = re.sub(r"^\s*\d+\s*-\s*", "", stem)
+    name_only = cleaned_stem.lower().replace('-', ' ')
     
     # Check if name is predominantly Arabic
     is_arabic = bool(re.search(r'[\u0600-\u06FF]', name_only))
@@ -71,24 +78,24 @@ def parse_metadata(filename):
                 matched_artist = "Arabic Artist"
                 matched_title = name_only
         else:
-            orig_name = os.path.splitext(filename)[0]
+            orig_name = cleaned_stem
             if '-' in orig_name:
                 artist_part, title_part = orig_name.split('-', 1)
                 matched_artist = artist_part.replace('-', ' ')
                 matched_title = title_part.replace('-', ' ')
             else:
-                matched_artist = "Unknown"
+                matched_artist = ""
                 matched_title = orig_name.replace('-', ' ')
 
     return matched_artist.title(), matched_title.title()
 
-def import_to_apple_music(directory, album_name):
-    target_dir = os.path.abspath(directory)
-    if not os.path.isdir(target_dir):
+def import_to_apple_music(directory, album_name, dry_run=False):
+    target_dir = resolve_directory(directory)
+    if not target_dir.is_dir():
         print(f"Error: {target_dir} is not a directory.")
         sys.exit(1)
 
-    mp3_files = [f for f in os.listdir(target_dir) if f.lower().endswith('.mp3')]
+    mp3_files = iter_mp3_files(target_dir)
     
     if not mp3_files:
         print("No .mp3 files found to import.")
@@ -96,37 +103,68 @@ def import_to_apple_music(directory, album_name):
 
     print(f"Found {len(mp3_files)} tracks. Grouping into '{album_name}'...")
 
-    for filename in mp3_files:
-        file_path = os.path.join(target_dir, filename)
-        artist_meta, title_meta = parse_metadata(filename)
+    for file_path in mp3_files:
+        artist_meta, title_meta = parse_metadata(file_path.name)
+        escaped_file_path = escape_applescript_string(str(file_path))
+        escaped_album_name = escape_applescript_string(album_name)
+
+        if dry_run:
+            artist_display = artist_meta or "<keep existing artist>"
+            title_display = title_meta or "<keep existing title>"
+            print(
+                f"Would import: {file_path.name} | "
+                f"title={title_display} | artist={artist_display} | album={album_name}"
+            )
+            continue
+
+        applescript_metadata_lines = [
+            f'set album of addedTrack to "{album_name}"',
+            'set album artist of addedTrack to "Various Artists"',
+            'set compilation of addedTrack to true',
+            'set sort artist of addedTrack to ""',
+            'set sort album artist of addedTrack to ""',
+        ]
+
+        if title_meta:
+            applescript_metadata_lines.insert(
+                0,
+                f'set name of addedTrack to "{escape_applescript_string(title_meta)}"',
+            )
+
+        if artist_meta:
+            artist_line_index = 1 if title_meta else 0
+            applescript_metadata_lines.insert(
+                artist_line_index,
+                f'set artist of addedTrack to "{escape_applescript_string(artist_meta)}"',
+            )
+
+        applescript_metadata = "\n                        ".join(applescript_metadata_lines)
+        playlist_duplicate_check = (
+            "if not (exists (some track of targetPlaylist whose database ID is "
+            "(get database ID of addedTrack))) then"
+        )
 
         applescript = f'''
         tell application "Music"
             try
-                set addedTrack to add (POSIX file "{file_path}")
+                set addedTrack to add (POSIX file "{escaped_file_path}")
                 if class of addedTrack is list then set addedTrack to item 1 of addedTrack
 
                 repeat 10 times
                     try
-                        set name of addedTrack to "{title_meta}"
-                        set artist of addedTrack to "{artist_meta}"
-                        set album of addedTrack to "{album_name}"
-                        set album artist of addedTrack to "Various Artists"
-                        set compilation of addedTrack to true
-                        set sort artist of addedTrack to ""
-                        set sort album artist of addedTrack to ""
+                        {applescript_metadata}
                         exit repeat
                     on error
                         delay 0.5
                     end try
                 end repeat
 
-                if not (exists user playlist "{album_name}") then
-                    make new user playlist with properties {{name:"{album_name}"}}
+                if not (exists user playlist "{escaped_album_name}") then
+                    make new user playlist with properties {{name:"{escaped_album_name}"}}
                 end if
                 
-                set targetPlaylist to playlist "{album_name}"
-                if not (exists (some track of targetPlaylist whose database ID is (get database ID of addedTrack))) then
+                set targetPlaylist to playlist "{escaped_album_name}"
+                {playlist_duplicate_check}
                     duplicate addedTrack to targetPlaylist
                 end if
                 
@@ -138,12 +176,17 @@ def import_to_apple_music(directory, album_name):
         '''
         
         try:
-            result = subprocess.run(['osascript', '-e', applescript], check=True, capture_output=True, text=True)
+            result = subprocess.run(
+                ['osascript', '-e', applescript],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
             status = result.stdout.strip()
             if status == "SUCCESS":
                 print(f"✓ Updated: {artist_meta} - {title_meta}")
             else:
-                print(f"✗ {filename}: {status}")
+                print(f"✗ {file_path.name}: {status}")
         except subprocess.CalledProcessError as e:
             print(f"✗ Error: {e.stderr.strip()}")
 
@@ -151,5 +194,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", nargs="?", default=".")
     parser.add_argument("--album", default="Mix Arabic Music")
+    parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    import_to_apple_music(args.directory, args.album)
+    import_to_apple_music(args.directory, args.album, args.dry_run)
