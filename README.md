@@ -106,7 +106,7 @@ Cleans MP3 filenames by removing common video suffixes, YouTube IDs, and inconsi
 **Usage:**
 
 ```bash
-python3 ~/scripts/rename_tracks.py ~/Music/arabic/
+uv run python rename_tracks.py "/Users/fady/Music/downloaded-music/Ed Sheeran ÷ (Deluxe)"
 ```
 
 **Options:**
@@ -119,6 +119,7 @@ python3 ~/scripts/rename_tracks.py ~/Music/arabic/
 **Behavior:**
 
 - Only processes `.mp3` files
+- Preserves and zero-pads leading track numbers such as `1 - ...` to `01-...`
 - Converts filenames to lowercase by default
 - Replaces spaces and separators with a single dash
 - Removes common labels such as `Official Video`, `Official Audio`, `Lyrics`, and similar variants
@@ -134,13 +135,13 @@ Imports MP3 files into the Music app, applies track metadata, and builds a playl
 **Usage:**
 
 ```bash
-python3 ~/scripts/import_to_music.py ~/Music/arabic/ --album "Mix Arabic Music"
+uv run python import_to_music.py "/Users/fady/Music/downloaded-music/Ed Sheeran ÷ (Deluxe)" --album "Divide"
 ```
 
 **Options:**
 
 - `directory`: Directory containing MP3 files. Defaults to the current directory.
-- `--album`: Album name to write to imported tracks and to use as the playlist name. Defaults to `Mix Arabic Music`.
+- `--album`: Album name to write to imported tracks and to use as the playlist name. Defaults to the folder name when omitted.
 - `--dry-run`: Show the metadata that would be imported without changing Music.app.
 
 **Behavior:**
@@ -151,6 +152,7 @@ python3 ~/scripts/import_to_music.py ~/Music/arabic/ --album "Mix Arabic Music"
 - Sets album metadata on each track
 - Sets `album artist` to `Various Artists`
 - Marks imported tracks as compilations
+- Applies `cover.jpg`, `cover.jpeg`, or `cover.png` from the album folder when present
 - Creates the playlist if it does not already exist
 - Adds each imported track to that playlist if it is not already there
 
@@ -158,8 +160,7 @@ python3 ~/scripts/import_to_music.py ~/Music/arabic/ --album "Mix Arabic Music"
 
 ```bash
 uv run python import_to_music.py \
-	"/Users/fady/Music/downloaded-music/Ed Sheeran - Subtract (Full Album)" \
-	--album "Subtract" \
+	"/Users/fady/Music/downloaded-music/Ed Sheeran ÷ (Deluxe)" \
 	--dry-run
 ```
 

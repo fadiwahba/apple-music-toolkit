@@ -51,6 +51,12 @@ def clean_filename(filename, remove_arabic=True, lowercase=True):
     if ext.lower() != '.mp3':
         return None
 
+    track_prefix = ""
+    track_match = re.match(r"^\s*(\d+)\s*[-–—:]\s*(.+)$", name)
+    if track_match:
+        track_number, name = track_match.groups()
+        track_prefix = f"{int(track_number):02d}-"
+
     suffixes = [
         r'\(Official Music Video\)', r'\(Official Audio\)', r'\(Official Video\)',
         r'\(Lyrics\)', r'\(Lyric Video\)', r'\[Official Music Video\]',
@@ -78,8 +84,9 @@ def clean_filename(filename, remove_arabic=True, lowercase=True):
         name = re.sub(r'[^\w\d]', '-', name)
     
     name = re.sub(r'-+', '-', name).strip('-')
-    
-    return (name + ext.lower()) if name else None
+
+    final_name = f"{track_prefix}{name}" if name else track_prefix.rstrip("-")
+    return (final_name + ext.lower()) if final_name else None
 
 def main():
     parser = argparse.ArgumentParser()
