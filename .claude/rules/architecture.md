@@ -19,7 +19,7 @@ apple-music-toolkit/
 
 ## Suggested Workflow
 
-1. `download_music.py` — fetch audio from YouTube → saved as MP3 in `downloaded-music/`
+1. `download_music.py` — fetch audio from YouTube → saved as MP3 in `~/Music/downloaded-music/` (override via `DOWNLOAD_MUSIC_OUTPUT_DIR` or `--output`)
 2. `rename_tracks.py` — clean filenames in the download directory
 3. `import_to_music.py` — import cleaned MP3s into macOS Music app
 
@@ -37,7 +37,7 @@ apple-music-toolkit/
 ```
 YouTube URL
   → download_music.py (yt-dlp)
-  → downloaded-music/<title>.mp3
+  → ~/Music/downloaded-music/<title>.mp3
   → rename_tracks.py
   → cleaned filename
   → import_to_music.py (AppleScript)

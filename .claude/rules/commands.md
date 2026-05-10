@@ -10,9 +10,9 @@ uv sync                  # install dependencies from uv.lock
 ## Running Scripts
 
 ```bash
-uv run python download_music.py "https://youtube.com/..."   # download audio
-uv run python rename_tracks.py ./downloaded-music            # clean filenames
-uv run python import_to_music.py ./downloaded-music          # import to Music.app
+uv run python download_music.py "https://youtube.com/..."          # download audio (default: ~/Music/downloaded-music)
+uv run python rename_tracks.py ~/Music/downloaded-music/<album>     # clean filenames
+uv run python import_to_music.py ~/Music/downloaded-music/<album>   # import to Music.app
 ```
 
 ## Quality Gates
@@ -42,4 +42,4 @@ uv lock                  # regenerate uv.lock without installing
 ## Environment
 
 - No `.env` file — configuration via environment variables or CLI arguments.
-- See `DEFAULT_OUTPUT_DIR` and `DEFAULT_BROWSER` in `download_music.py` for env var names.
+- `DOWNLOAD_MUSIC_OUTPUT_DIR` (default `~/Music/downloaded-music`) and `DOWNLOAD_MUSIC_BROWSER` (default `chrome`) override per-run defaults in `download_music.py`.

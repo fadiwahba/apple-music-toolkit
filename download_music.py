@@ -12,7 +12,7 @@ from pathlib import Path
 from util import ensure_directory, run_streaming_command
 
 DEFAULT_OUTPUT_DIR = Path(
-    os.environ.get("DOWNLOAD_MUSIC_OUTPUT_DIR", "downloaded-music")
+    os.environ.get("DOWNLOAD_MUSIC_OUTPUT_DIR", "~/Music/downloaded-music")
 ).expanduser()
 DEFAULT_BROWSER = os.environ.get("DOWNLOAD_MUSIC_BROWSER", "chrome")
 SUPPORTED_BROWSERS = (
@@ -162,7 +162,7 @@ def parse_args() -> argparse.Namespace:
         "--output",
         "-o",
         default=str(DEFAULT_OUTPUT_DIR),
-        help="Output directory. Defaults to downloaded-music.",
+        help="Output directory. Defaults to ~/Music/downloaded-music.",
     )
     parser.add_argument(
         "--cookies-from-browser",

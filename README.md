@@ -49,7 +49,7 @@ uv run python download_music.py \
 **Options:**
 
 - `url`: YouTube video or playlist URL
-- `--output`, `-o`: Output directory for downloaded files. Defaults to `downloaded-music`. `~` paths such as `~/Downloads/downloaded-music/` are supported.
+- `--output`, `-o`: Output directory for downloaded files. Defaults to `~/Music/downloaded-music`. `~` paths such as `~/Downloads/downloaded-music/` are supported.
 - `--cookies-from-browser`: Browser cookies source for authenticated playback. Defaults to `chrome`.
 - `--no-cookies-from-browser`: Disable browser cookie loading for a single run.
 - `--dry-run`: Print the resolved `yt-dlp` command and output root without downloading anything.
