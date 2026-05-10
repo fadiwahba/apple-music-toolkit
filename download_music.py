@@ -101,16 +101,21 @@ def build_download_command(
 
     command.extend(
         [
-        "-x",
-        "--audio-format", "mp3",
-        "--audio-quality", "0",
-        "--yes-playlist",
-        "--output", build_output_template(output_dir),
-        "--output", "thumbnail:",
-        "--output", f"pl_thumbnail:{build_thumbnail_template(output_dir)}",
-        "--add-metadata",
-        "--write-thumbnail",
-        url
+            "-x",
+            "--audio-format",
+            "mp3",
+            "--audio-quality",
+            "0",
+            "--yes-playlist",
+            "--output",
+            build_output_template(output_dir),
+            "--output",
+            "thumbnail:",
+            "--output",
+            f"pl_thumbnail:{build_thumbnail_template(output_dir)}",
+            "--add-metadata",
+            "--write-thumbnail",
+            url,
         ]
     )
 
@@ -192,6 +197,7 @@ def main() -> int:
         cookies_from_browser,
         dry_run=args.dry_run,
     )
+
 
 if __name__ == "__main__":
     sys.exit(main())

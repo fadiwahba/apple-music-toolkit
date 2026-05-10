@@ -1,11 +1,12 @@
+from __future__ import annotations
+
 import argparse
-import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-from util import iter_mp3_files, resolve_directory
+from util import iter_mp3_files, read_track_tags, resolve_directory, strip_youtube_cruft
 
 
 def escape_applescript_string(value: str) -> str:
@@ -34,86 +35,39 @@ def resolve_artwork_picture_type(cover_art_path: Path) -> str | None:
 
     return None
 
-# Expanded list of known artists for better detection
-KNOWN_ARTISTS = [
-    "marwan moussa", "amr diab", "maher zain", "saint levant", 
-    "ali loka", "lege cy", "marwan pablo", "tamer hosny", 
-    "m town mafia", "various artists", "massar egbar", 
-    "mohammed assaf", "fadel chaker", "dana salah", 
-    "ed sheeran", "ens o jam", "hassan el shafie", 
-    "iyad rimawi", "morshedy group", "sami yusuf", "abu ft yousra",
-    "lege-cy", "lege cy", "tul8te", "ahmed saad", "nancy ajram",
-    "sherine", "hamaki", "tamer ashour", "ramy sabry", "assala",
-    "mahmoud el esseily", "saad lamjarred", "elissa", "bahaa sultan",
-    "ramy gamal", "fares karam", "wael kfoury", "ziad bourji",
-    "nassif zeytoun", "hussain al jassmi", "husain al jassmi", "abu",
-    "akram hosny", "ruby", "hamza namira", "muslim", "bigsam",
-    "siilawy", "wegz", "afroto", "cairokee", "shakira", "enrique iglesias",
-    "celine dion", "c-line dion", "rihanna", "sia", "indila",
-    "alexandra stan", "arash", "pitbull", "jennifer lopez",
-    "taoufik", "riltim", "xezzo", "mer b", "ömer bükülmezoğlu",
-    "amjad jomaa", "ayed", "aziz maraka", "bessan ismail",
-    "chaama", "eljoee", "dharia", "dystinct", "elyanna",
-    "farid", "hamidshax", "houda", "huda al fahad", "humood",
-    "ishtar", "jannat", "joe ashkar", "khaled", "lamis kan",
-    "lazaro", "lele", "liviu hodor", "luis fonsi", "medhat saleh",
-    "melhem zein", "mohammed saeed", "mohombi", "mostafa abo sriea",
-    "muad", "nasser", "nawal", "nina sky", "pavo", "pousi",
-    "rachid taha", "ragheb alama", "rahma mohsen", "ramy ayach",
-    "sabren elnegily", "safe adam", "saif nabeel", "saleem salem",
-    "shabjdeed", "shahyn", "sharmoofers", "shehab", "shireen abdul wahab",
-    "slyver", "stan walker", "sting", "tameem youness", "tamiga",
-    "tres veces latio", "tzanca uraganu", "wael jassar", "walid awad",
-    "whitney houston", "yara", "zaho", "zeyne", "nadine tayseer",
-    "bahaa sultan", "أميرة عيد", "بهاء سلطان", "حسن الشافعي",
-    "أحمد سعد", "عمرو دياب", "نانسي عجرم", "شيرين", "حماقي",
-    "تامر حسني", "تامر عاشور", "رامي صبري", "أصالة", "محمود العسيلي",
-    "سعد لمجرد", "إليسا", "بهاء سلطان", "حمزة نمرة", "مسلم",
-    "ويجز", "عفروتو", "كايروكي", "حسين الجسمي", "وائل كفوري",
-    "ناصيف زيتون", "فضل شاكر", "أكرم حسني", "روبي", "بشار",
-    "شارموفرز", "شاهين", "نوال", "أبو", "عبير نعمة"
-]
 
-def parse_metadata(filename):
-    stem = os.path.splitext(filename)[0]
-    cleaned_stem = re.sub(r"^\s*\d+\s*-\s*", "", stem)
-    name_only = cleaned_stem.lower().replace('-', ' ')
-    
-    # Check if name is predominantly Arabic
-    is_arabic = bool(re.search(r'[\u0600-\u06FF]', name_only))
-    
-    matched_artist = ""
-    matched_title = ""
-    
-    for artist in KNOWN_ARTISTS:
-        if name_only.startswith(artist.lower()):
-            matched_artist = artist
-            matched_title = name_only[len(artist):].strip()
-            break
-    else:
-        # If it's Arabic and not in KNOWN_ARTISTS, handle specially
-        if is_arabic:
-            # Try splitting by common Arabic separators
-            parts = re.split(r'[-\s]', name_only)
-            if len(parts) >= 2:
-                matched_artist = parts[0]
-                matched_title = " ".join(parts[1:])
-            else:
-                matched_artist = "Arabic Artist"
-                matched_title = name_only
-        else:
-            orig_name = cleaned_stem
-            if '-' in orig_name:
-                artist_part, title_part = orig_name.split('-', 1)
-                matched_artist = artist_part.replace('-', ' ')
-                matched_title = title_part.replace('-', ' ')
-            else:
-                matched_artist = ""
-                matched_title = orig_name.replace('-', ' ')
+def split_filename(stem: str) -> tuple[str, str]:
+    cleaned = re.sub(r"^\s*\d{1,3}\s*-\s*", "", stem)
+    parts = cleaned.split("-", 1)
+    if len(parts) == 2:
+        artist, title = parts
+        return artist.replace("-", " ").strip(), title.replace("-", " ").strip()
+    return "", cleaned.replace("-", " ").strip()
 
-    return matched_artist.title(), matched_title.title()
 
-def import_to_apple_music(directory, album_name=None, dry_run=False):
+def strip_artist_prefix(title: str, artist: str) -> str:
+    pattern = re.compile(rf"^{re.escape(artist)}\s*[-–—:]\s*", re.IGNORECASE)
+    return pattern.sub("", title, count=1)
+
+
+def resolve_metadata(path: Path) -> tuple[str, str]:
+    tag_artist, tag_title = read_track_tags(path)
+    file_artist, file_title = split_filename(path.stem)
+
+    artist = tag_artist or file_artist
+    title = tag_title or file_title
+
+    if title:
+        title = strip_youtube_cruft(title)
+        if artist:
+            title = strip_artist_prefix(title, artist)
+
+    return artist, title
+
+
+def import_to_apple_music(
+    directory: str, album_name: str | None = None, dry_run: bool = False
+) -> None:
     target_dir = resolve_directory(directory)
     if not target_dir.is_dir():
         print(f"Error: {target_dir} is not a directory.")
@@ -126,7 +80,7 @@ def import_to_apple_music(directory, album_name=None, dry_run=False):
     )
 
     mp3_files = iter_mp3_files(target_dir)
-    
+
     if not mp3_files:
         print("No .mp3 files found to import.")
         return
@@ -134,7 +88,7 @@ def import_to_apple_music(directory, album_name=None, dry_run=False):
     print(f"Found {len(mp3_files)} tracks. Grouping into '{resolved_album_name}'...")
 
     for file_path in mp3_files:
-        artist_meta, title_meta = parse_metadata(file_path.name)
+        artist_meta, title_meta = resolve_metadata(file_path)
         escaped_file_path = escape_applescript_string(str(file_path))
         escaped_album_name = escape_applescript_string(resolved_album_name)
 
@@ -152,7 +106,7 @@ def import_to_apple_music(directory, album_name=None, dry_run=False):
         applescript_metadata_lines = [
             f'set album of addedTrack to "{escaped_album_name}"',
             'set album artist of addedTrack to "Various Artists"',
-            'set compilation of addedTrack to true',
+            "set compilation of addedTrack to true",
             'set sort artist of addedTrack to ""',
             'set sort album artist of addedTrack to ""',
         ]
@@ -175,12 +129,12 @@ def import_to_apple_music(directory, album_name=None, dry_run=False):
             applescript_metadata_lines.extend(
                 [
                     f'set artworkFile to POSIX file "{escaped_cover_art_path}"',
-                    'if (count of artworks of addedTrack) is 0 then',
-                    '    make new artwork at end of artworks of addedTrack',
-                    'end if',
+                    "if (count of artworks of addedTrack) is 0 then",
+                    "    make new artwork at end of artworks of addedTrack",
+                    "end if",
                     (
-                        'set data of artwork 1 of addedTrack to '
-                        f'(read artworkFile as {artwork_picture_type})'
+                        "set data of artwork 1 of addedTrack to "
+                        f"(read artworkFile as {artwork_picture_type})"
                     ),
                 ]
             )
@@ -191,7 +145,7 @@ def import_to_apple_music(directory, album_name=None, dry_run=False):
             "(get database ID of addedTrack))) then"
         )
 
-        applescript = f'''
+        applescript = f"""
         tell application "Music"
             try
                 set addedTrack to add (POSIX file "{escaped_file_path}")
@@ -209,22 +163,22 @@ def import_to_apple_music(directory, album_name=None, dry_run=False):
                 if not (exists user playlist "{escaped_album_name}") then
                     make new user playlist with properties {{name:"{escaped_album_name}"}}
                 end if
-                
+
                 set targetPlaylist to playlist "{escaped_album_name}"
                 {playlist_duplicate_check}
                     duplicate addedTrack to targetPlaylist
                 end if
-                
+
                 return "SUCCESS"
             on error errMsg
                 return "ERROR: " & errMsg
             end try
         end tell
-        '''
-        
+        """
+
         try:
             result = subprocess.run(
-                ['osascript', '-e', applescript],
+                ["osascript", "-e", applescript],
                 check=True,
                 capture_output=True,
                 text=True,
@@ -236,6 +190,7 @@ def import_to_apple_music(directory, album_name=None, dry_run=False):
                 print(f"✗ {file_path.name}: {status}")
         except subprocess.CalledProcessError as e:
             print(f"✗ Error: {e.stderr.strip()}")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
