@@ -10,3 +10,6 @@ downloaded-music/
 *.egg-info/
 dist/
 build/
+
+# Ignore the knowledge base file
+KNOWLEDGE_BASE.md

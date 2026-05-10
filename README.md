@@ -106,7 +106,7 @@ Cleans MP3 filenames by removing common video suffixes, YouTube IDs, and inconsi
 **Usage:**
 
 ```bash
-uv run python rename_tracks.py "/Users/fady/Music/downloaded-music/Ed Sheeran ÷ (Deluxe)"
+uv run python rename_tracks.py "~/Music/downloaded-music/Ed Sheeran ÷ (Deluxe)"
 ```
 
 **Options:**
@@ -135,7 +135,7 @@ Imports MP3 files into the Music app, applies track metadata, and builds a playl
 **Usage:**
 
 ```bash
-uv run python import_to_music.py "/Users/fady/Music/downloaded-music/Ed Sheeran ÷ (Deluxe)" --album "Divide"
+uv run python import_to_music.py "~/Music/downloaded-music/Ed Sheeran ÷ (Deluxe)" --album "Divide"
 ```
 
 **Options:**
@@ -148,7 +148,8 @@ uv run python import_to_music.py "/Users/fady/Music/downloaded-music/Ed Sheeran 
 
 - Only imports `.mp3` files from the target directory
 - Adds each track to the Music library through AppleScript
-- Derives artist/title metadata from the filename using a built-in known-artists list and fallback parsing
+- Resolves artist/title from ID3 tags written by yt-dlp (`TPE1`/`TIT2`), falling back to splitting the filename on the first `-` when tags are absent
+- Strips common YouTube cruft from titles (`[Official Audio]`, `(Official Music Video)`, etc.)
 - Sets album metadata on each track
 - Sets `album artist` to `Various Artists`
 - Marks imported tracks as compilations
@@ -160,7 +161,7 @@ uv run python import_to_music.py "/Users/fady/Music/downloaded-music/Ed Sheeran 
 
 ```bash
 uv run python import_to_music.py \
-	"/Users/fady/Music/downloaded-music/Ed Sheeran ÷ (Deluxe)" \
+	"~/Music/downloaded-music/Ed Sheeran ÷ (Deluxe)" \
 	--dry-run
 ```
 
