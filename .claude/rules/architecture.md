@@ -7,7 +7,7 @@ A collection of standalone Python CLI scripts for downloading, renaming, and imp
 ## Key Files
 
 ```
-scripts/
+apple-music-toolkit/
 ├── download_music.py   # Download audio from YouTube via yt-dlp, convert to MP3, add metadata
 ├── rename_tracks.py    # Normalise/clean MP3 filenames in a directory
 ├── import_to_music.py  # Import MP3 files into macOS Music app via AppleScript

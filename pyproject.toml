@@ -1,5 +1,5 @@
 [project]
-name = "music-scripts"
+name = "apple-music-toolkit"
 version = "0.1.0"
 description = "Utility scripts for downloading, renaming, and importing music on macOS"
 readme = "README.md"

@@ -1,4 +1,4 @@
-# Music Library Utility Scripts
+# Apple Music Toolkit
 
 These scripts help download audio, normalize MP3 filenames, and import tracks into the Music app on macOS.
 
@@ -7,7 +7,7 @@ These scripts help download audio, normalize MP3 filenames, and import tracks in
 This repo now uses a `uv`-style Python project layout so dependencies are explicit in `pyproject.toml`, similar to how `package.json` works in Node.js projects.
 
 ```bash
-cd ~/Music/scripts
+cd ~/sandbox/apple-music-toolkit
 uv venv --python 3.12
 source .venv/bin/activate
 uv sync
@@ -171,9 +171,3 @@ uv run python import_to_music.py \
 - `import_to_music.py` is macOS-specific and requires the Music app.
 - If filenames are messy, run `rename_tracks.py` before importing so metadata detection is more consistent.
 
-## How to Move Scripts to Home
-
-If you want to move these to your home folder:
-
-1. Create the folder: `mkdir -p ~/scripts`
-2. Move the files: `mv /Users/fady/Music/scripts/* ~/scripts/`
